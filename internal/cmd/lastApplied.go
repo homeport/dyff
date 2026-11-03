@@ -42,6 +42,11 @@ to compare it against the current configuration.
 	Args:    cobra.ExactArgs(1),
 	Aliases: []string{"la"},
 	RunE: func(cmd *cobra.Command, args []string) error {
+		listCompareStyle, err := configuredListCompareStyle(reportOptions.ListCompareStyle)
+		if err != nil {
+			return err
+		}
+
 		inputFile, err := ytbx.LoadFile(args[0])
 		if err != nil {
 			return err
@@ -59,6 +64,7 @@ to compare it against the current configuration.
 		purgeWellKnownMetadataEntries(inputFile.Documents[0])
 
 		report, err := dyff.CompareInputFiles(lastConfiguration, inputFile,
+			dyff.CompareListsBy(listCompareStyle),
 			dyff.IgnoreOrderChanges(reportOptions.IgnoreOrderChanges),
 			dyff.ParseEmbeddedDocuments(reportOptions.ParseEmbeddedDocuments),
 			dyff.ChompBlockScalars(reportOptions.ChompBlockScalars),
