@@ -56,6 +56,11 @@ types are: YAML (http://yaml.org/) and JSON (http://json.org/).
 	Args:    cobra.ExactArgs(2),
 	Aliases: []string{"bw"},
 	RunE: func(cmd *cobra.Command, args []string) error {
+		listCompareStyle, err := configuredListCompareStyle(reportOptions.ListCompareStyle)
+		if err != nil {
+			return err
+		}
+
 		var fromLocation, toLocation string
 		if betweenCmdSettings.swap {
 			fromLocation = args[1]
@@ -91,6 +96,7 @@ types are: YAML (http://yaml.org/) and JSON (http://json.org/).
 		}
 
 		report, err := dyff.CompareInputFiles(from, to,
+			dyff.CompareListsBy(listCompareStyle),
 			dyff.IgnoreOrderChanges(reportOptions.IgnoreOrderChanges),
 			dyff.IgnoreWhitespaceChanges(reportOptions.IgnoreWhitespaceChanges),
 			dyff.KubernetesEntityDetection(reportOptions.KubernetesEntityDetection),
