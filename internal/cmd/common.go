@@ -234,7 +234,7 @@ func (w *OutputWriter) write(writer io.Writer, filename string) error {
 			outputProcessor := neat.NewOutputProcessorWithDefaults().
 				UseIndentLines(!w.OmitIndentHelper).
 				BoldKeys(true).
-				EnforceDocumentStartMarker(len(inputFile.Documents) > 1).
+				EnforceDocumentStartMarker(len(inputFile.Documents) > 1 || w.EnforceDocumentStartMarker).
 				ColorSchema(neat.DefaultColorSchema)
 
 			output, err := outputProcessor.ToYAML(document)
