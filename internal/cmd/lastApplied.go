@@ -58,7 +58,11 @@ to compare it against the current configuration.
 
 		purgeWellKnownMetadataEntries(inputFile.Documents[0])
 
-		report, err := dyff.CompareInputFiles(lastConfiguration, inputFile, dyff.IgnoreOrderChanges(reportOptions.IgnoreOrderChanges))
+		report, err := dyff.CompareInputFiles(lastConfiguration, inputFile,
+			dyff.IgnoreOrderChanges(reportOptions.IgnoreOrderChanges),
+			dyff.ParseEmbeddedDocuments(reportOptions.ParseEmbeddedDocuments),
+		)
+
 		if err != nil {
 			return fmt.Errorf("failed to compare input files: %w", err)
 		}

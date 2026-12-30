@@ -23,6 +23,8 @@ package main
 import (
 	"log"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/homeport/dyff/internal/cmd"
 	"github.com/spf13/cobra/doc"
@@ -50,5 +52,102 @@ func mainE() error {
 		return err
 	}
 
-	return doc.GenMarkdownTree(rcmd, targetDir)
+	if err := doc.GenMarkdownTree(rcmd, targetDir); err != nil {
+		return err
+	}
+
+	return normalizeGeneratedFlagUsages(targetDir)
+}
+
+func normalizeGeneratedFlagUsages(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
+			continue
+		}
+
+		path := filepath.Join(dir, entry.Name())
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+
+		normalized := normalizeMarkdownFlagUsages(string(content))
+		if err := os.WriteFile(path, []byte(normalized), 0644); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func normalizeMarkdownFlagUsages(markdown string) string {
+	const optionalBooleanValue = "[=true|false]"
+	lines := strings.Split(markdown, "\n")
+	for start := 0; start < len(lines); start++ {
+		if lines[start] != "```" {
+			continue
+		}
+
+		end := start + 1
+		for end < len(lines) && lines[end] != "```" {
+			end++
+		}
+		if end == len(lines) {
+			break
+		}
+
+		usageColumn := -1
+		for _, line := range lines[start+1 : end] {
+			if marker := strings.Index(line, optionalBooleanValue); marker >= 0 {
+				usageColumn = marker + len(optionalBooleanValue)
+				for usageColumn < len(line) && line[usageColumn] == ' ' {
+					usageColumn++
+				}
+				break
+			}
+		}
+
+		if usageColumn >= 0 {
+			fields := make([]string, end-start-1)
+			maxFieldWidth := 0
+			for i, line := range lines[start+1 : end] {
+				if !isMarkdownFlagUsage(line) || usageColumn > len(line) {
+					continue
+				}
+				field := strings.TrimRight(line[:usageColumn], " ")
+				field = strings.ReplaceAll(field, optionalBooleanValue, "")
+				fields[i] = field
+				if len(field) > maxFieldWidth {
+					maxFieldWidth = len(field)
+				}
+			}
+
+			newUsageColumn := maxFieldWidth + 3
+			for i := start + 1; i < end; i++ {
+				field := fields[i-start-1]
+				if field == "" {
+					continue
+				}
+				description := ""
+				if usageColumn <= len(lines[i]) {
+					description = lines[i][usageColumn:]
+				}
+				lines[i] = field + strings.Repeat(" ", newUsageColumn-len(field)) + description
+			}
+		}
+
+		start = end
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+func isMarkdownFlagUsage(line string) bool {
+	trimmed := strings.TrimLeft(line, " ")
+	return strings.HasPrefix(trimmed, "--") || (strings.HasPrefix(trimmed, "-") && strings.Contains(trimmed, ", --"))
 }
