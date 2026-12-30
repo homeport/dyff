@@ -144,35 +144,67 @@ func (report *HumanReport) generateHumanDiffOutput(output stringWriter, diff Dif
 	return nil
 }
 
-// lineNumberInfo returns a string describing the line numbers of the change
-// based on the From and To nodes of the first detail in the diff.
+// lineNumberInfo returns a string describing the line numbers of the change.
 func (report *HumanReport) lineNumberInfo(diff Diff) string {
-	if len(diff.Details) == 0 {
-		return ""
-	}
-
-	detail := diff.Details[0]
 	fromLine := 0
 	toLine := 0
 
-	if detail.From != nil && detail.From.Line > 0 {
-		fromLine = detail.From.Line
-	}
+	for _, detail := range diff.Details {
+		if fromLine == 0 {
+			// Grouped removals may appear after the first detail.
+			fromLine = firstNodeLine(detail.From)
+		}
 
-	if detail.To != nil && detail.To.Line > 0 {
-		toLine = detail.To.Line
+		if toLine == 0 {
+			// Grouped additions may appear after the first detail.
+			toLine = firstNodeLine(detail.To)
+		}
+
+		if fromLine > 0 && toLine > 0 {
+			// Both sides are known; later details cannot add a missing location.
+			break
+		}
 	}
 
 	switch {
 	case fromLine > 0 && toLine > 0:
+		if fromLine == toLine {
+			return fmt.Sprintf("(line %d)", fromLine)
+		}
+
+		// Modifications have locations in both input files.
 		return fmt.Sprintf("(line %d -> %d)", fromLine, toLine)
+
 	case fromLine > 0:
+		// Removed content has no target location.
 		return fmt.Sprintf("(line %d)", fromLine)
+
 	case toLine > 0:
+		// Added content has no source location.
 		return fmt.Sprintf("(line %d)", toLine)
+
 	default:
+		// Some generated or synthetic nodes have no source line.
 		return ""
 	}
+}
+
+func firstNodeLine(node *yamlv3.Node) int {
+	if node == nil {
+		return 0
+	}
+
+	if node.Line > 0 {
+		return node.Line
+	}
+
+	for _, child := range node.Content {
+		if line := firstNodeLine(child); line > 0 {
+			return line
+		}
+	}
+
+	return 0
 }
 
 // generateHumanDetailOutput only serves as a dispatcher to call the correct sub function for the respective type of change

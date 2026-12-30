@@ -34,6 +34,7 @@ dyff between [flags] <from> <to>
   -g, --use-go-patch-style                  use Go-Patch style paths in outputs
       --minor-change-threshold float        minor change threshold (default 0.1)
       --multi-line-context-lines int        multi-line context lines (default 4)
+  -n, --line-numbers                        include line numbers in diff output
       --detect-kubernetes                   detect kubernetes entities (default true)
       --additional-identifier stringArray   use additional identifier candidates in named entry lists
       --filter strings                      filter reports to a subset of differences based on supplied arguments

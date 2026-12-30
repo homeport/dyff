@@ -295,6 +295,24 @@ variables.ROUTER_TLS_PEM.options
 			Expect(output).To(ContainSubstring("± value change"))
 		})
 
+		It("should show a single line number when a modification stays on the same line", func() {
+			from := &yamlv3.Node{Kind: yamlv3.ScalarNode, Tag: "!!str", Value: "old-value", Line: 5}
+			to := &yamlv3.Node{Kind: yamlv3.ScalarNode, Tag: "!!str", Value: "new-value", Line: 5}
+
+			diff := dyff.Diff{
+				Path: path("/some/key"),
+				Details: []dyff.Detail{{
+					Kind: dyff.MODIFICATION,
+					From: from,
+					To:   to,
+				}},
+			}
+
+			output := humanDiffWithLineNumbers(diff)
+			Expect(output).To(ContainSubstring("(line 5)"))
+			Expect(output).NotTo(ContainSubstring("(line 5 -> 5)"))
+		})
+
 		It("should show only to-line number for additions", func() {
 			to := &yamlv3.Node{
 				Kind: yamlv3.SequenceNode,
@@ -341,6 +359,60 @@ variables.ROUTER_TLS_PEM.options
 			output := humanDiffWithLineNumbers(diff)
 			Expect(output).To(ContainSubstring("(line 15)"))
 			Expect(output).NotTo(ContainSubstring("->"))
+		})
+
+		It("should find lines in grouped additions and removals", func() {
+			from := &yamlv3.Node{
+				Kind: yamlv3.MappingNode,
+				Content: []*yamlv3.Node{
+					{Kind: yamlv3.ScalarNode, Value: "old-key", Line: 11},
+					{Kind: yamlv3.ScalarNode, Value: "old-value", Line: 11},
+				},
+			}
+			to := &yamlv3.Node{
+				Kind: yamlv3.MappingNode,
+				Content: []*yamlv3.Node{
+					{Kind: yamlv3.ScalarNode, Value: "new-key", Line: 21},
+					{Kind: yamlv3.ScalarNode, Value: "new-value", Line: 21},
+				},
+			}
+
+			diff := dyff.Diff{
+				Path: path("/some/map"),
+				Details: []dyff.Detail{
+					{Kind: dyff.REMOVAL, From: from},
+					{Kind: dyff.ADDITION, To: to},
+				},
+			}
+
+			output := humanDiffWithLineNumbers(diff)
+			Expect(output).To(ContainSubstring("(line 11 -> 21)"))
+		})
+
+		It("should show line numbers in diff-syntax output", func() {
+			from := &yamlv3.Node{Kind: yamlv3.ScalarNode, Tag: "!!str", Value: "old", Line: 5}
+			to := &yamlv3.Node{Kind: yamlv3.ScalarNode, Tag: "!!str", Value: "new", Line: 8}
+			reporter := dyff.DiffSyntaxReport{
+				PathPrefix:            "@@",
+				RootDescriptionPrefix: "#",
+				ChangeTypePrefix:      "!",
+				HumanReport: dyff.HumanReport{
+					Report: dyff.Report{Diffs: []dyff.Diff{{
+						Path: path("/some/key"),
+						Details: []dyff.Detail{{
+							Kind: dyff.MODIFICATION,
+							From: from,
+							To:   to,
+						}},
+					}}},
+					IncludeLineNumbers: true,
+					OmitHeader:         true,
+				},
+			}
+
+			var buf bytes.Buffer
+			Expect(reporter.WriteReport(&buf)).To(BeNil())
+			Expect(buf.String()).To(ContainSubstring("some.key  (line 5 -> 8) @@"))
 		})
 
 		It("should not show line numbers when nodes have no line info", func() {
@@ -392,4 +464,3 @@ variables.ROUTER_TLS_PEM.options
 		})
 	})
 })
-
