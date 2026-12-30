@@ -65,6 +65,14 @@ func (report *DiffSyntaxReport) generateDiffSyntaxDiffOutput(output stringWriter
 	} else {
 		_, _ = output.WriteString(styledDotStylePath(diff.Path))
 	}
+
+	if report.IncludeLineNumbers {
+		if lineInfo := report.lineNumberInfo(diff); lineInfo != "" {
+			_, _ = output.WriteString("  ")
+			_, _ = output.WriteString(report.colorizer().DimGray(lineInfo))
+		}
+	}
+
 	// Only @@ also needs a postfix
 	if report.PathPrefix == "@@" {
 		_, _ = output.WriteString(" @@")
