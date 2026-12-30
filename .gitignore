@@ -19,7 +19,8 @@
 # THE SOFTWARE.
 
 .idea
+.tmp
 dist
 **/*.coverprofile
 coverage.txt
-
+coverprofile.out
