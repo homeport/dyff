@@ -46,7 +46,7 @@ type compareSettings struct {
 	KubernetesEntityDetection                bool
 	DetectRenames                            bool
 	FormatStrings                            bool
-	EmbeddedFiles                            bool
+	ParseEmbeddedDocuments                   bool
 	AdditionalIdentifiers                    []string
 }
 
@@ -673,7 +673,7 @@ func (compare *compare) namedEntryLists(path ytbx.Path, identifier listItemIdent
 }
 
 func (compare *compare) nodeValues(path ytbx.Path, from *yamlv3.Node, to *yamlv3.Node) ([]Diff, error) {
-	if diffs, ok, err := compare.embeddedFiles(path, from, to); ok {
+	if diffs, ok, err := compare.embeddedDocuments(path, from, to); ok {
 		return diffs, err
 	}
 

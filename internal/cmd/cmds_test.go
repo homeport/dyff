@@ -146,6 +146,23 @@ var _ = Describe("command line tool flags", func() {
 	})
 
 	Context("between command", func() {
+		It("should parse embedded documents by default and allow disabling it", func() {
+			from := createTestFile("apiVersion: v1\nkind: ConfigMap\nmetadata: {name: app}\ndata:\n  config.yaml: |\n    server:\n      port: 8080\n")
+			defer os.Remove(from)
+			to := createTestFile("apiVersion: v1\nkind: ConfigMap\nmetadata: {name: app}\ndata:\n  config.yaml: |\n    server:\n      port: 9090\n")
+			defer os.Remove(to)
+
+			parsed, err := dyff("between", "--omit-header", from, to)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(parsed).To(ContainSubstring("server.port"))
+
+			text, err := dyff("between", "--omit-header", "--parse-embedded-documents=false", from, to)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(text).To(ContainSubstring("data.config.yaml"))
+			Expect(text).ToNot(ContainSubstring("server.port"))
+
+		})
+
 		It("should create the default report when there are no flags specified", func() {
 			from := createTestFile(`{"list":[{"aaa":"bbb","name":"one"}]}`)
 			defer os.Remove(from)

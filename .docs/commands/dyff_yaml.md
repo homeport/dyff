@@ -15,11 +15,12 @@ dyff yaml [flags] <file-location> ...
 ### Options
 
 ```
-  -p, --plain                output in plain style without any highlighting
-  -r, --restructure          restructure map keys in reasonable order
-  -O, --omit-indent-helper   omit indent helper lines in highlighted output
-  -i, --in-place             overwrite input file with output of this command
-  -h, --help                 help for yaml
+  -p, --plain                           output in plain style without any highlighting
+  -r, --restructure                     restructure map keys in reasonable order
+  -i, --in-place                        overwrite input file with output of this command
+  -O, --omit-indent-helper              omit indent helper lines in highlighted output
+      --enforce-document-start-marker   print YAML document start marker even when not necessarily required
+  -h, --help                            help for yaml
 ```
 
 ### Options inherited from parent commands

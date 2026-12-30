@@ -1150,8 +1150,8 @@ b: bar
 			})
 		})
 
-		Context("input files containing ConfigMaps and Secrets with embedded files", func() {
-			var compareEmbeddedReport = func(from, to string, options ...dyff.CompareOption) dyff.Report {
+		Context("input files containing ConfigMaps and Secrets with embedded documents", func() {
+			var compareEmbeddedDocumentsReport = func(from, to string, options ...dyff.CompareOption) dyff.Report {
 				report, err := dyff.CompareInputFiles(
 					ytbx.InputFile{Location: "/ginkgo/compare/test/from", Documents: multiDoc(from)},
 					ytbx.InputFile{Location: "/ginkgo/compare/test/to", Documents: multiDoc(to)},
@@ -1161,9 +1161,9 @@ b: bar
 				return report
 			}
 
-			var compareEmbedded = func(from, to string, options ...dyff.CompareOption) []string {
+			var compareEmbeddedDocuments = func(from, to string, options ...dyff.CompareOption) []string {
 				var paths []string
-				for _, diff := range compareEmbeddedReport(from, to, options...).Diffs {
+				for _, diff := range compareEmbeddedDocumentsReport(from, to, options...).Diffs {
 					paths = append(paths, diff.Path.ToGoPatchStyle())
 				}
 
@@ -1175,87 +1175,169 @@ b: bar
 			}
 
 			It("should compare YAML files in a ConfigMap as structured data", func() {
-				Expect(compareEmbedded(
+				Expect(compareEmbeddedDocuments(
 					configMap("config.yaml", "# comment\nserver:\n  port: 8080\n  host: a\n"),
 					configMap("config.yaml", "server: {host: a, port: 9090}\n"),
-					dyff.EmbeddedFiles(true),
+					dyff.ParseEmbeddedDocuments(true),
 				)).To(Equal([]string{"/data/config.yaml/server/port"}))
 			})
 
 			It("should compare JSON files in a ConfigMap as structured data", func() {
-				Expect(compareEmbedded(
+				Expect(compareEmbeddedDocuments(
 					configMap("dashboard.json", `{"panels": [{"id": 1, "title": "CPU"}]}`),
 					configMap("dashboard.json", "{\n  \"panels\": [\n    {\"id\": 1, \"title\": \"Memory\"}\n  ]\n}"),
-					dyff.EmbeddedFiles(true),
+					dyff.ParseEmbeddedDocuments(true),
 				)).To(Equal([]string{"/data/dashboard.json/panels/id=1/title"}))
 			})
 
 			It("should compare YAML files in a Secret's stringData as structured data", func() {
-				Expect(compareEmbedded(
+				Expect(compareEmbeddedDocuments(
 					`{apiVersion: v1, kind: Secret, metadata: {name: x}, stringData: {"creds.yml": "user: a"}}`,
 					`{apiVersion: v1, kind: Secret, metadata: {name: x}, stringData: {"creds.yml": "user: b"}}`,
-					dyff.EmbeddedFiles(true),
+					dyff.ParseEmbeddedDocuments(true),
 				)).To(Equal([]string{"/stringData/creds.yml/user"}))
 			})
 
 			It("should compare as text when the option is not set", func() {
-				Expect(compareEmbedded(
+				Expect(compareEmbeddedDocuments(
 					configMap("config.yaml", "port: 8080"),
 					configMap("config.yaml", "port: 9090"),
 				)).To(Equal([]string{"/data/config.yaml"}))
 			})
 
 			It("should compare as text when the key has no YAML or JSON extension", func() {
-				Expect(compareEmbedded(
+				Expect(compareEmbeddedDocuments(
 					configMap("config.txt", "port: 8080"),
 					configMap("config.txt", "port: 9090"),
-					dyff.EmbeddedFiles(true),
+					dyff.ParseEmbeddedDocuments(true),
 				)).To(Equal([]string{"/data/config.txt"}))
 			})
 
 			It("should compare as text when the document is not a ConfigMap or Secret", func() {
-				Expect(compareEmbedded(
+				Expect(compareEmbeddedDocuments(
 					`{apiVersion: v1, kind: Pod, metadata: {name: x}, data: {"config.yaml": "port: 8080"}}`,
 					`{apiVersion: v1, kind: Pod, metadata: {name: x}, data: {"config.yaml": "port: 9090"}}`,
-					dyff.EmbeddedFiles(true),
+					dyff.ParseEmbeddedDocuments(true),
 				)).To(Equal([]string{"/data/config.yaml"}))
 			})
 
 			It("should compare as text when one side does not parse", func() {
-				Expect(compareEmbedded(
+				Expect(compareEmbeddedDocuments(
 					configMap("config.yaml", "port: 8080"),
 					configMap("config.yaml", "port: [9090"),
-					dyff.EmbeddedFiles(true),
+					dyff.ParseEmbeddedDocuments(true),
 				)).To(Equal([]string{"/data/config.yaml"}))
 			})
 
-			It("should compare as text when a file is a plain string", func() {
-				Expect(compareEmbedded(
+			It("should compare as text when an embedded document is a plain string", func() {
+				Expect(compareEmbeddedDocuments(
 					configMap("config.yaml", "just text"),
 					configMap("config.yaml", "other text"),
-					dyff.EmbeddedFiles(true),
+					dyff.ParseEmbeddedDocuments(true),
 				)).To(Equal([]string{"/data/config.yaml"}))
 			})
 
-			It("should compare a file with several documents as the list of its documents", func() {
-				Expect(compareEmbedded(
+			It("should compare an embedded value with several documents as a document list", func() {
+				Expect(compareEmbeddedDocuments(
 					configMap("config.yaml", "{name: a, x: 1}\n---\n{name: b, x: 2}\n"),
 					configMap("config.yaml", "{name: a, x: 1}\n---\n{name: b, x: 3}\n"),
-					dyff.EmbeddedFiles(true),
+					dyff.ParseEmbeddedDocuments(true),
 				)).To(Equal([]string{"/data/config.yaml/name=b/x"}))
 			})
 
-			It("should compare a single document with several as lists of documents", func() {
-				report := compareEmbeddedReport(
+			It("should compare a single document with several as document lists", func() {
+				report := compareEmbeddedDocumentsReport(
 					configMap("config.yaml", "a: 1\n"),
 					configMap("config.yaml", "a: 1\n---\nb: 2\n"),
-					dyff.EmbeddedFiles(true),
+					dyff.ParseEmbeddedDocuments(true),
 				)
 
 				Expect(report.Diffs).To(HaveLen(1))
 				Expect(report.Diffs[0].Path.ToGoPatchStyle()).To(Equal("/data/config.yaml"))
 				Expect(report.Diffs[0].Details).To(HaveLen(1))
 				Expect(report.Diffs[0].Details[0].Kind).To(Equal(dyff.ADDITION))
+			})
+
+			It("should compare map-to-list and list-to-map changes structurally", func() {
+				for _, pair := range [][2]string{{"a: 1", "- a\n- b"}, {"- a\n- b", "a: 1"}} {
+					report := compareEmbeddedDocumentsReport(configMap("config.yaml", pair[0]), configMap("config.yaml", pair[1]), dyff.ParseEmbeddedDocuments(true))
+					Expect(report.Diffs).To(HaveLen(1))
+					Expect(report.Diffs[0].Path.ToGoPatchStyle()).To(Equal("/data/config.yaml"))
+					Expect(report.Diffs[0].Details[0].Kind).To(Equal(dyff.MODIFICATION))
+				}
+			})
+
+			It("should skip leading and trailing empty YAML documents", func() {
+				for _, pair := range [][2]string{{"---\na: 1", "---\na: 2"}, {"a: 1\n---\n", "a: 2\n---\n"}} {
+					Expect(compareEmbeddedDocuments(configMap("config.yaml", pair[0]), configMap("config.yaml", pair[1]), dyff.ParseEmbeddedDocuments(true))).To(Equal([]string{"/data/config.yaml/a"}))
+				}
+			})
+
+			It("should fall back to text when all YAML documents are empty", func() {
+				Expect(compareEmbeddedDocuments(configMap("config.yaml", "---\n---\n"), configMap("config.yaml", "---\n"), dyff.ParseEmbeddedDocuments(true))).To(Equal([]string{"/data/config.yaml"}))
+			})
+
+			It("should compare ConfigMaps nested in a Kubernetes List", func() {
+				from := `{apiVersion: v1, kind: List, items: [{apiVersion: v1, kind: ConfigMap, metadata: {name: x}, data: {"config.yaml": "port: 8080"}}]}`
+				to := `{apiVersion: v1, kind: List, items: [{apiVersion: v1, kind: ConfigMap, metadata: {name: x}, data: {"config.yaml": "port: 9090"}}]}`
+				Expect(compareEmbeddedDocuments(from, to, dyff.ParseEmbeddedDocuments(true))).To(ContainElement(ContainSubstring("data/config.yaml/port")))
+			})
+
+			It("should keep nested non-ConfigMaps as text", func() {
+				from := `{apiVersion: v1, kind: List, items: [{apiVersion: v1, kind: Pod, metadata: {name: x}, data: {"config.yaml": "port: 8080"}}]}`
+				to := `{apiVersion: v1, kind: List, items: [{apiVersion: v1, kind: Pod, metadata: {name: x}, data: {"config.yaml": "port: 9090"}}]}`
+				Expect(compareEmbeddedDocuments(from, to, dyff.ParseEmbeddedDocuments(true))).To(ContainElement(ContainSubstring("data/config.yaml")))
+			})
+
+			It("should compare Secret.data base64-encoded YAML structurally", func() {
+				from := `{apiVersion: v1, kind: Secret, metadata: {name: x}, data: {"config.yaml": "cG9ydDogODA4MA=="}}`
+				to := `{apiVersion: v1, kind: Secret, metadata: {name: x}, data: {"config.yaml": "cG9ydDogOTA5MA=="}}`
+				Expect(compareEmbeddedDocuments(from, to, dyff.ParseEmbeddedDocuments(true))).To(Equal([]string{"/data/config.yaml/port"}))
+			})
+
+			It("should fall back to text for invalid base64 Secret.data", func() {
+				from := `{apiVersion: v1, kind: Secret, metadata: {name: x}, data: {"config.yaml": "not-base64"}}`
+				to := `{apiVersion: v1, kind: Secret, metadata: {name: x}, data: {"config.yaml": "also-invalid"}}`
+				Expect(compareEmbeddedDocuments(from, to, dyff.ParseEmbeddedDocuments(true))).To(Equal([]string{"/data/config.yaml"}))
+			})
+
+			It("should recognize yml and uppercase document extensions", func() {
+				for _, key := range []string{"config.yml", "config.YAML"} {
+					Expect(compareEmbeddedDocuments(configMap(key, "port: 8080"), configMap(key, "port: 9090"), dyff.ParseEmbeddedDocuments(true))).To(Equal([]string{"/data/" + key + "/port"}))
+				}
+			})
+
+			It("should compare base64-encoded Secret JSON structurally", func() {
+				from := `{apiVersion: v1, kind: Secret, metadata: {name: x}, data: {"config.json": "eyJwb3J0Ijo4MDgwfQ=="}}`
+				to := `{apiVersion: v1, kind: Secret, metadata: {name: x}, data: {"config.json": "eyJwb3J0Ijo5MDkwfQ=="}}`
+				Expect(compareEmbeddedDocuments(from, to, dyff.ParseEmbeddedDocuments(true))).To(Equal([]string{"/data/config.json/port"}))
+			})
+
+			It("should keep Secret.data keys without document extensions as text", func() {
+				from := `{apiVersion: v1, kind: Secret, metadata: {name: x}, data: {"config.txt": "cG9ydDogODA4MA=="}}`
+				to := `{apiVersion: v1, kind: Secret, metadata: {name: x}, data: {"config.txt": "cG9ydDogOTA5MA=="}}`
+				Expect(compareEmbeddedDocuments(from, to, dyff.ParseEmbeddedDocuments(true))).To(Equal([]string{"/data/config.txt"}))
+			})
+
+			It("should not parse non-ConfigMaps in a sequence-root document", func() {
+				from := `[{apiVersion: v1, kind: Pod, metadata: {name: x}, data: {"config.yaml": "port: 8080"}}]`
+				to := `[{apiVersion: v1, kind: Pod, metadata: {name: x}, data: {"config.yaml": "port: 9090"}}]`
+				paths := compareEmbeddedDocuments(from, to, dyff.ParseEmbeddedDocuments(true))
+				Expect(paths).To(HaveLen(1))
+				Expect(paths[0]).To(ContainSubstring("data/config.yaml"))
+				Expect(paths[0]).ToNot(ContainSubstring("data/config.yaml/port"))
+			})
+
+			It("should resolve aliases to the owning ConfigMap without false matches", func() {
+				from := "base: &cm {apiVersion: v1, kind: ConfigMap, metadata: {name: x}, data: {\"config.yaml\": \"port: 8080\"}}\nalias: *cm"
+				to := "base: &cm {apiVersion: v1, kind: ConfigMap, metadata: {name: x}, data: {\"config.yaml\": \"port: 9090\"}}\nalias: *cm"
+				Expect(compareEmbeddedDocuments(from, to, dyff.ParseEmbeddedDocuments(true))).To(ContainElement(ContainSubstring("data/config.yaml/port")))
+			})
+
+			It("should not match ConfigMap kinds in non-core API versions", func() {
+				from := `{apiVersion: example.io/v1, kind: ConfigMap, metadata: {name: x}, data: {"config.yaml": "port: 8080"}}`
+				to := `{apiVersion: example.io/v1, kind: ConfigMap, metadata: {name: x}, data: {"config.yaml": "port: 9090"}}`
+				Expect(compareEmbeddedDocuments(from, to, dyff.ParseEmbeddedDocuments(true))).To(Equal([]string{"/data/config.yaml"}))
 			})
 		})
 
