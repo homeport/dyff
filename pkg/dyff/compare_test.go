@@ -1087,6 +1087,64 @@ b: bar
 				Expect(results.Diffs).To(HaveLen(1))
 			})
 
+			It("should not report changes in unchanged maps and lists in simple lists", func() {
+				from := yml("{list: [{port: 8080}, {debug: true}, [1, 2], [null]]}")
+				to := yml("{list: [{port: 8080}, {debug: true}, [1, 2], [null]]}")
+
+				results, err := compare(from, to)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(results).To(BeEmpty())
+			})
+
+			It("should notice a number-to-string type change inside a map in a simple list", func() {
+				from := yml("{list: [{port: 8080}, {debug: true}, [1, 2], [null]]}")
+				to := yml(`{list: [{port: "8080"}, {debug: true}, [1, 2], [null]]}`)
+
+				results, err := compare(from, to)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(results).To(HaveLen(1))
+				Expect(results[0].Details).To(HaveLen(2))
+			})
+
+			It("should notice a boolean-to-string type change inside a map in a simple list", func() {
+				from := yml("{list: [{port: 8080}, {debug: true}, [1, 2], [null]]}")
+				to := yml(`{list: [{port: 8080}, {debug: "true"}, [1, 2], [null]]}`)
+
+				results, err := compare(from, to)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(results).To(HaveLen(1))
+				Expect(results[0].Details).To(HaveLen(2))
+			})
+
+			It("should notice a number-to-string type change inside a nested list in a simple list", func() {
+				from := yml("{list: [{port: 8080}, {debug: true}, [1, 2], [null]]}")
+				to := yml(`{list: [{port: 8080}, {debug: true}, [1, "2"], [null]]}`)
+
+				results, err := compare(from, to)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(results).To(HaveLen(1))
+				Expect(results[0].Details).To(HaveLen(2))
+			})
+
+			It("should notice a null-to-string type change inside a nested list in a simple list", func() {
+				from := yml("{list: [{port: 8080}, {debug: true}, [1, 2], [null]]}")
+				to := yml(`{list: [{port: 8080}, {debug: true}, [1, 2], ["null"]]}`)
+
+				results, err := compare(from, to)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(results).To(HaveLen(1))
+				Expect(results[0].Details).To(HaveLen(2))
+			})
+
+			It("should compare map keys inside of simple lists by their text", func() {
+				results, err := compare(
+					yml(`{list: [{1: a}, {2: b}]}`),
+					yml(`{list: [{"1": a}, {"2": b}]}`),
+				)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(results).To(BeEmpty())
+			})
+
 			It("should threat an empty file as an empty document (null scalar)", func() {
 				from, to, err := ytbx.LoadFiles(assets("edge/empty/from.yml"), assets("edge/empty/to.yml"))
 				Expect(err).ToNot(HaveOccurred())

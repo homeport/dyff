@@ -1091,6 +1091,13 @@ func (compare *compare) basicType(node *yamlv3.Node) interface{} {
 		result := map[interface{}]interface{}{}
 		for i := 0; i < len(node.Content); i += 2 {
 			k, v := followAlias(node.Content[i]), followAlias(node.Content[i+1])
+
+			// Keys are matched by their text only, same as in findValueByKey
+			if k.Kind == yamlv3.ScalarNode {
+				result[k.Value] = compare.basicType(v)
+				continue
+			}
+
 			result[compare.basicType(k)] = compare.basicType(v)
 		}
 
@@ -1110,7 +1117,8 @@ func (compare *compare) basicType(node *yamlv3.Node) interface{} {
 		return result
 
 	case yamlv3.ScalarNode:
-		return compare.formatScalar(node)
+		// Include the type so that, for example, 1 and "1" are different (a tag has no spaces)
+		return node.Tag + " " + compare.formatScalar(node)
 
 	case yamlv3.AliasNode:
 		return compare.basicType(node.Alias)
