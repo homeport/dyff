@@ -195,7 +195,7 @@ Git commit messages should be meaningful and follow the rules nicely written dow
 Run test cases:
 
 ```bash
-ginkgo run ./...
+go tool ginkgo run ./...
 ```
 
 Create binaries:
