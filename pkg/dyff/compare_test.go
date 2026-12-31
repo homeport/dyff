@@ -124,6 +124,25 @@ some:
 				Expect(result[0]).To(BeSameDiffAs(singleDiff("/some/yaml/structure/level", dyff.MODIFICATION, 3.14159265359, 2.7182818284)))
 			})
 
+			DescribeTable("numeric scalar value comparisons",
+				func(from, to string, changes int) {
+					result, err := compare(yml("value: "+from), yml("value: "+to))
+					Expect(err).NotTo(HaveOccurred())
+					Expect(result).To(HaveLen(changes))
+				},
+
+				Entry("equivalent hexadecimal and decimal values: no diff", "0x10", "16", 0),
+				Entry("equivalent digit-separated integers: no diff", "1_000", "1000", 0),
+				Entry("equivalent floats with trailing zeros: no diff", "1.0", "1.00", 0),
+				Entry("equivalent maximum unsigned integers: no diff", "0xffffffffffffffff", "18446744073709551615", 0),
+				Entry("distinct integers beyond float precision: diff", "9007199254740992", "9007199254740993", 1),
+				Entry("different float values: diff", "1.0", "1.01", 1),
+				Entry("different NaN spellings: diff", "!!float .nan", "!!float .NaN", 1),
+				Entry("different numeric tags: diff", "1", "1.0", 1),
+				Entry("different invalid integers: diff", "!!int invalid", "!!int other", 1),
+				Entry("invalid float versus zero: diff", "!!float invalid", "0.0", 1),
+			)
+
 			It("should return that a boolean was modified", func() {
 				from := yml(`---
 some:

@@ -245,7 +245,7 @@ func (compare *compare) nonNilSameKindNodes(path ytbx.Path, from *yamlv3.Node, t
 			diffs, err = compare.boolValues(path, from, to)
 
 		default:
-			if from.Value != to.Value {
+			if !equalScalarValues(from, to) {
 				diffs, err = []Diff{{
 					&path,
 					[]Detail{{
@@ -265,6 +265,21 @@ func (compare *compare) nonNilSameKindNodes(path ytbx.Path, from *yamlv3.Node, t
 	}
 
 	return diffs, err
+}
+
+func equalScalarValues(from, to *yamlv3.Node) bool {
+	if from.Value == to.Value {
+		return true
+	}
+
+	switch from.Tag {
+	case "!!int", "!!float":
+		// Preserve the decoder's integer precision instead of converting to float64.
+		var a, b any
+		return from.Decode(&a) == nil && to.Decode(&b) == nil && a == b
+	}
+
+	return false
 }
 
 func (compare *compare) documentNodes(from, to ytbx.InputFile) ([]Diff, error) {
