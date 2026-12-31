@@ -79,6 +79,32 @@ some.yaml.structure.test
 `))
 		})
 
+		It("should not shorten custom tags in a type difference", func() {
+			result, err := compare(yml("key: !Ref foo"), yml("key: !Sub foo"))
+			Expect(err).To(BeNil())
+			Expect(result).To(HaveLen(1))
+			Expect(humanDiff(result[0])).To(BeEquivalentTo(`
+key
+  ± type change from !Ref to !Sub
+    - foo
+    + foo
+
+`))
+		})
+
+		It("should not panic if a custom tag has only one character", func() {
+			result, err := compare(yml("key: !<x> foo"), yml("key: foo"))
+			Expect(err).To(BeNil())
+			Expect(result).To(HaveLen(1))
+			Expect(humanDiff(result[0])).To(BeEquivalentTo(`
+key
+  ± type change from x to string
+    - foo
+    + foo
+
+`))
+		})
+
 		It("should return that strings are identical if only the usage of whitespaces differs", func() {
 			from := yml(`---
 input: |+

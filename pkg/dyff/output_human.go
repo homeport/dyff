@@ -580,8 +580,8 @@ func humanReadableType(node *yamlv3.Node) string {
 			return "<nil>"
 
 		default:
-			// use the YAML tag name without the exclamation marks
-			return node.Tag[2:]
+			// drop the `!!` of built-in tags, but do not shorten custom tags (e.g. `!Ref`)
+			return strings.TrimPrefix(node.Tag, "!!")
 		}
 
 	case yamlv3.AliasNode:
