@@ -83,6 +83,15 @@ bar: foo
 `))
 		})
 
+		It("should enforce a document start marker in plain mode", func() {
+			filename := createTestFile(`{"foo": "bar"}`)
+			defer os.Remove(filename)
+
+			out, err := dyff("yaml", "--plain", "--enforce-document-start-marker", filename)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(out).To(Equal("---\nfoo: bar\n"))
+		})
+
 		It("should write multi document with document start marker in plain mode", func() {
 			out, err := dyff("yaml", "--plain", assets("multidocs/simple/file.yaml"))
 			Expect(err).ToNot(HaveOccurred())
