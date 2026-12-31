@@ -877,6 +877,24 @@ listY: [ Yo, Yo, Yo ]
 				Expect(report).NotTo(BeNil())
 				Expect(report.Diffs).To(HaveLen(0))
 			})
+
+			DescribeTable("block scalar trailing newline comparisons",
+				func(fromYAML, toYAML string, chomp bool, expectedDiffs int) {
+					from := ytbx.InputFile{Location: "from", Documents: multiDoc(fromYAML)}
+					to := ytbx.InputFile{Location: "to", Documents: multiDoc(toYAML)}
+
+					report, err := dyff.CompareInputFiles(from, to, dyff.ChompBlockScalars(chomp))
+					Expect(err).ToNot(HaveOccurred())
+					Expect(report.Diffs).To(HaveLen(expectedDiffs))
+				},
+
+				Entry("chomps clipped literal scalar newline", "value: |-\n  text\n", "value: |\n  text\n", true, 0),
+				Entry("chomps kept literal scalar newlines", "value: |-\n  text\n", "value: |+\n  text\n\n\n", true, 0),
+				Entry("chomps kept folded scalar newlines", "value: >-\n  text\n", "value: >+\n  text\n\n\n", true, 0),
+				Entry("chomps explicitly tagged literal scalar newlines", "value: !!str |-\n  text\n", "value: !!str |+\n  text\n\n\n", true, 0),
+				Entry("chomps explicitly tagged folded scalar newlines", "value: !!str >-\n  text\n", "value: !!str >+\n  text\n\n\n", true, 0),
+				Entry("preserves trailing newline differences when disabled", "value: |-\n  text\n", "value: |\n  text\n", false, 1),
+			)
 		})
 
 		Context("change root for comparison", func() {

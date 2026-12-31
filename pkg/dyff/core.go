@@ -47,6 +47,7 @@ type compareSettings struct {
 	DetectRenames                            bool
 	FormatStrings                            bool
 	ParseEmbeddedDocuments                   bool
+	ChompBlockScalars                        bool
 	AdditionalIdentifiers                    []string
 }
 
@@ -103,6 +104,13 @@ func DetectRenames(value bool) CompareOption {
 func FormatStrings(value bool) CompareOption {
 	return func(settings *compareSettings) {
 		settings.FormatStrings = value
+	}
+}
+
+// ChompBlockScalars controls whether trailing newlines are ignored when comparing YAML block scalars.
+func ChompBlockScalars(value bool) CompareOption {
+	return func(settings *compareSettings) {
+		settings.ChompBlockScalars = value
 	}
 }
 
@@ -723,10 +731,11 @@ func (compare *compare) nodeValues(path ytbx.Path, from *yamlv3.Node, to *yamlv3
 		}
 	}
 
-	if strings.Compare(from.Value, to.Value) != 0 {
+	fromValue, toValue := compare.formatScalar(from), compare.formatScalar(to)
+	if strings.Compare(fromValue, toValue) != 0 {
 		// leave and don't report any differences if ignore whitespaces changes is
 		// configured and it is really only a whitespace only change between the strings
-		if compare.settings.IgnoreWhitespaceChanges && isWhitespaceOnlyChange(from.Value, to.Value) {
+		if compare.settings.IgnoreWhitespaceChanges && isWhitespaceOnlyChange(fromValue, toValue) {
 			return nil, nil
 		}
 
@@ -1101,7 +1110,7 @@ func (compare *compare) basicType(node *yamlv3.Node) interface{} {
 		return result
 
 	case yamlv3.ScalarNode:
-		return node.Value
+		return compare.formatScalar(node)
 
 	case yamlv3.AliasNode:
 		return compare.basicType(node.Alias)
@@ -1119,7 +1128,7 @@ func (compare *compare) calcNodeHash(node *yamlv3.Node) (hash uint64) {
 		hash, err = hashstructure.Hash(compare.basicType(node), hashstructure.FormatV2, nil)
 
 	case yamlv3.ScalarNode:
-		hash, err = hashstructure.Hash(node.Tag+"/"+node.Value, hashstructure.FormatV2, nil)
+		hash, err = hashstructure.Hash(node.Tag+"/"+compare.formatScalar(node), hashstructure.FormatV2, nil)
 
 	case yamlv3.AliasNode:
 		hash = compare.calcNodeHash(followAlias(node))
@@ -1133,6 +1142,18 @@ func (compare *compare) calcNodeHash(node *yamlv3.Node) (hash uint64) {
 	}
 
 	return hash
+}
+
+func (compare *compare) formatScalar(node *yamlv3.Node) string {
+	value := node.Value
+
+	if isBlockScalarStyle(node.Style) {
+		if compare.settings.ChompBlockScalars {
+			value = strings.TrimRight(value, "\n")
+		}
+	}
+
+	return value
 }
 
 func sortNode(node *yamlv3.Node) {
@@ -1246,4 +1267,10 @@ func grab(node *yamlv3.Node, pathString string) (*yamlv3.Node, error) {
 
 func isWhitespaceOnlyChange(from string, to string) bool {
 	return strings.Trim(from, " \n") == strings.Trim(to, " \n")
+}
+
+// isBlockScalarStyle reports whether style includes a literal or folded block style.
+// YAML styles are bit flags, so explicitly tagged scalars can include TaggedStyle too.
+func isBlockScalarStyle(style yamlv3.Style) bool {
+	return style&yamlv3.LiteralStyle != 0 || style&yamlv3.FoldedStyle != 0
 }

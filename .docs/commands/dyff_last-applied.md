@@ -25,6 +25,7 @@ dyff last-applied [flags]
       --detect-renames                      enable detection for renames (document level for Kubernetes resources) (default true)
       --format-strings                      format strings (i.e. inline JSON) before comparison to avoid formatting differences (default true)
       --parse-embedded-documents            parse YAML and JSON documents in Kubernetes ConfigMaps and Secrets (by key extension) and compare them as structured data, including base64-encoded Secret.data (default true)
+      --chomp-block-scalars                 ignore trailing newlines in YAML block scalars during comparison (default true)
   -l, --no-table-style                      do not place blocks next to each other, always use one row per text block
   -x, --no-cert-inspection                  disable x509 certificate inspection, compare as raw text
   -g, --use-go-patch-style                  use Go-Patch style paths in outputs

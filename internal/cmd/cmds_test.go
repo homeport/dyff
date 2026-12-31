@@ -265,7 +265,7 @@ whitespaces
 
 `, from, to)
 
-			out, err := dyff("between", from, to, "--chroot", "yaml.map")
+			out, err := dyff("between", from, to, "--chroot", "yaml.map", "--chomp-block-scalars=false")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(out).To(BeEquivalentTo(expected))
 		})
@@ -448,13 +448,13 @@ yaml.map.whitespaces
 `
 
 			By("using GoPatch style path", func() {
-				out, err := dyff("between", "--omit-header", "--filter", "/yaml/map/whitespaces,/yaml/map/type-change-1", assets("examples", "from.yml"), assets("examples", "to.yml"))
+				out, err := dyff("between", "--omit-header", "--chomp-block-scalars=false", "--filter", "/yaml/map/whitespaces,/yaml/map/type-change-1", assets("examples", "from.yml"), assets("examples", "to.yml"))
 				Expect(err).ToNot(HaveOccurred())
 				Expect(out).To(BeEquivalentTo(expected))
 			})
 
 			By("using DotStyle paths", func() {
-				out, err := dyff("between", "--omit-header", "--filter", "yaml.map.whitespaces,yaml.map.type-change-1", assets("examples", "from.yml"), assets("examples", "to.yml"))
+				out, err := dyff("between", "--omit-header", "--chomp-block-scalars=false", "--filter", "yaml.map.whitespaces,yaml.map.type-change-1", assets("examples", "from.yml"), assets("examples", "to.yml"))
 				Expect(err).ToNot(HaveOccurred())
 				Expect(out).To(BeEquivalentTo(expected))
 			})
