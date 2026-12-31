@@ -50,6 +50,7 @@ type reportConfig struct {
 	FormatStrings           bool `envDefault:"true"`
 	ParseEmbeddedDocuments  bool `envDefault:"true"`
 	DetectRenames           bool `envDefault:"true"`
+	ChompBlockScalars       bool `envDefault:"true"`
 
 	NoTableStyle          bool    `envDefault:"false"`
 	DoNotInspectCerts     bool    `envDefault:"false"`
@@ -103,6 +104,7 @@ func reportOptionsFlags() []*pflag.FlagSet {
 			fs.BoolVar(&reportOptions.DetectRenames, "detect-renames", reportOptions.DetectRenames, "enable detection for renames (document level for Kubernetes resources)")
 			fs.BoolVar(&reportOptions.FormatStrings, "format-strings", reportOptions.FormatStrings, "format strings (i.e. inline JSON) before comparison to avoid formatting differences")
 			fs.BoolVar(&reportOptions.ParseEmbeddedDocuments, "parse-embedded-documents", reportOptions.ParseEmbeddedDocuments, "parse YAML and JSON documents in Kubernetes ConfigMaps and Secrets (by key extension) and compare them as structured data, including base64-encoded Secret.data")
+			fs.BoolVar(&reportOptions.ChompBlockScalars, "chomp-block-scalars", reportOptions.ChompBlockScalars, "ignore trailing newlines in YAML block scalars during comparison")
 		}),
 
 		flagSet("Human Output Preferences", func(fs *pflag.FlagSet) {

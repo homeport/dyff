@@ -61,6 +61,7 @@ to compare it against the current configuration.
 		report, err := dyff.CompareInputFiles(lastConfiguration, inputFile,
 			dyff.IgnoreOrderChanges(reportOptions.IgnoreOrderChanges),
 			dyff.ParseEmbeddedDocuments(reportOptions.ParseEmbeddedDocuments),
+			dyff.ChompBlockScalars(reportOptions.ChompBlockScalars),
 		)
 
 		if err != nil {

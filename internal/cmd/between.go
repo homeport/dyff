@@ -98,6 +98,7 @@ types are: YAML (http://yaml.org/) and JSON (http://json.org/).
 			dyff.DetectRenames(reportOptions.DetectRenames),
 			dyff.FormatStrings(reportOptions.FormatStrings),
 			dyff.ParseEmbeddedDocuments(reportOptions.ParseEmbeddedDocuments),
+			dyff.ChompBlockScalars(reportOptions.ChompBlockScalars),
 		)
 
 		if err != nil {
