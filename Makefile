@@ -30,7 +30,7 @@ clean:
 
 .PHONY: test
 test:
-	@go run -mod=mod github.com/onsi/ginkgo/v2/ginkgo run \
+	@go tool ginkgo run \
 	  --coverprofile=unit.coverprofile \
 	  --randomize-all \
 	  --randomize-suites \

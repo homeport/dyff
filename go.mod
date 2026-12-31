@@ -12,8 +12,8 @@ require (
 	github.com/gonvenience/ytbx v1.5.0
 	github.com/lucasb-eyer/go-colorful v1.5.0
 	github.com/mitchellh/hashstructure/v2 v2.0.2
-	github.com/onsi/ginkgo/v2 v2.40.5
-	github.com/onsi/gomega v1.47.6
+	github.com/onsi/ginkgo/v2 v2.41.1
+	github.com/onsi/gomega v1.47.7
 	github.com/sergi/go-diff v1.4.5
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
@@ -46,3 +46,5 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/tools v0.54.0 // indirect
 )
+
+tool github.com/onsi/ginkgo/v2/ginkgo
