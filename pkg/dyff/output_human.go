@@ -809,7 +809,7 @@ func (report *HumanReport) showWhitespaceCharacters(text string) string {
 func createStringWithContinuousPrefix(prefix string, obj interface{}, indent int) string {
 	trimmed := strings.TrimSuffix(fmt.Sprint(obj), "\n") // avoid add. additional empty newline if orig string ends with \n
 	var buf bytes.Buffer
-	for _, line := range strings.Split(trimmed, "\n") {
+	for line := range strings.SplitSeq(trimmed, "\n") {
 		buf.WriteString(strings.Repeat(" ", indent))
 		buf.WriteString(prefix)
 		buf.WriteString(line)
@@ -820,7 +820,8 @@ func createStringWithContinuousPrefix(prefix string, obj interface{}, indent int
 
 func createStringWithPrefix(prefix string, obj interface{}, indent int) string {
 	var buf bytes.Buffer
-	for i, line := range strings.Split(fmt.Sprintf("%v", obj), "\n") {
+	i := 0
+	for line := range strings.SplitSeq(fmt.Sprintf("%v", obj), "\n") {
 		if i == 0 {
 			buf.WriteString(strings.Repeat(" ", indent))
 			buf.WriteString(prefix)
@@ -831,6 +832,7 @@ func createStringWithPrefix(prefix string, obj interface{}, indent int) string {
 
 		buf.WriteString(line)
 		buf.WriteString("\n")
+		i++
 	}
 
 	return buf.String()
@@ -857,7 +859,7 @@ func (report *HumanReport) writeTextBlocks(buf stringWriter, indent int, blocks 
 	theoreticalMaxLineLength := indent + ((len(blocks) - 1) * plainTextLength(separator))
 	for _, block := range blocks {
 		maxLineLengthInBlock := 0
-		for _, line := range strings.Split(block, "\n") {
+		for line := range strings.SplitSeq(block, "\n") {
 			if lineLength := plainTextLength(line); maxLineLengthInBlock < lineLength {
 				maxLineLengthInBlock = lineLength
 			}
@@ -917,10 +919,12 @@ func formatSideBySideText(separator string, indent int, columns ...string) strin
 	}
 
 	for i, col := range columns {
-		for j, line := range strings.Split(col, "\n") {
+		j := 0
+		for line := range strings.SplitSeq(col, "\n") {
 			mtrx[j][i] = strings.Repeat(" ", indent) +
 				line +
 				strings.Repeat(" ", max[i]-plainTextLength(line))
+			j++
 		}
 	}
 
