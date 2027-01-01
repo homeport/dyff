@@ -21,12 +21,16 @@
 sources := $(wildcard cmd/dyff/*.go internal/cmd/*.go pkg/dyff/*.go)
 
 .PHONY: all
-all: clean test
+all: misspell test
 
 .PHONY: clean
 clean:
 	@rm -rf dist unit.coverprofile
 	@go clean -i -cache
+
+.PHONY: misspell
+misspell:
+	@go tool misspell -locale US -error .
 
 .PHONY: test
 test:
