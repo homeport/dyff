@@ -32,6 +32,10 @@ clean:
 misspell:
 	@go tool misspell -locale US -error .
 
+.PHONY: golangci-lint
+golangci-lint:
+	@golangci-lint run
+
 .PHONY: test
 test:
 	@go tool ginkgo run \
