@@ -29,8 +29,11 @@ jobs:
         cache: true
         cache-dependency-path: go.sum
 
-    - name: Build
+    - name: Build source files
       run: go build ./...
+
+    - name: Build test files
+      run: go test -run=^$ ./...
 
   misspell:
     name: Misspell
