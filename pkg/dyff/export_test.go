@@ -21,3 +21,5 @@
 package dyff
 
 var CountTextLines = countTextLines
+
+var FormatSideBySideText = formatSideBySideText
