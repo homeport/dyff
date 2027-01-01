@@ -18,8 +18,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 
-sources := $(wildcard cmd/dyff/*.go internal/cmd/*.go pkg/dyff/*.go)
-
 .PHONY: all
 all: misspell test
 
