@@ -36,6 +36,65 @@ import (
 	"github.com/homeport/dyff/pkg/dyff"
 )
 
+var _ = Describe("countTextLines", func() {
+	var value string
+	var count int
+
+	JustBeforeEach(func() {
+		count = dyff.CountTextLines(value)
+	})
+
+	Context("with empty text", func() {
+		BeforeEach(func() {
+			value = ""
+		})
+
+		It("returns zero lines", func() {
+			Expect(count).To(Equal(0))
+		})
+	})
+
+	Context("with one unterminated line", func() {
+		BeforeEach(func() {
+			value = "unchanged"
+		})
+
+		It("counts one line", func() {
+			Expect(count).To(Equal(1))
+		})
+	})
+
+	Context("with multiple unterminated lines", func() {
+		BeforeEach(func() {
+			value = "one\ntwo"
+		})
+
+		It("counts both lines", func() {
+			Expect(count).To(Equal(2))
+		})
+	})
+
+	Context("with multiple newline-terminated lines", func() {
+		BeforeEach(func() {
+			value = "one\ntwo\n"
+		})
+
+		It("does not count the trailing newline as a line", func() {
+			Expect(count).To(Equal(2))
+		})
+	})
+
+	Context("with a single blank line", func() {
+		BeforeEach(func() {
+			value = "\n"
+		})
+
+		It("counts one line", func() {
+			Expect(count).To(Equal(1))
+		})
+	})
+})
+
 var _ = Describe("human readable report", func() {
 	Context("reporting differences", func() {
 		BeforeEach(func() {
@@ -263,6 +322,60 @@ variables.ROUTER_TLS_PEM.options
 				assets("multiline/expected-dyff-spruce.human"),
 				false,
 			)
+		})
+
+		It("should mark skipped multiline text between changes when context is 0", func() {
+			from, to := loadFiles(
+				assets("issues", "issue-439", "from.yml"),
+				assets("issues", "issue-439", "to.yml"),
+			)
+
+			report, err := dyff.CompareInputFiles(from, to)
+			Expect(err).ToNot(HaveOccurred())
+
+			reportWriter := &dyff.HumanReport{
+				Report:                report,
+				Indent:                2,
+				OmitHeader:            true,
+				MinorChangeThreshold:  0.1,
+				MultilineContextLines: 0,
+			}
+
+			buffer := &bytes.Buffer{}
+			writer := bufio.NewWriter(buffer)
+			Expect(reportWriter.WriteReport(writer)).To(Succeed())
+			Expect(writer.Flush()).To(Succeed())
+
+			actual := RemoveAllEscapeSequences(buffer.String())
+			Expect(actual).To(ContainSubstring("(two inserts, no deletions)"))
+			Expect(actual).To(ContainSubstring("    + new-1\n      [five lines unchanged]\n    + new-2\n"))
+		})
+
+		It("should mark skipped multiline text before a deletion when context is 0", func() {
+			from, to := loadFiles(
+				assets("issues", "issue-439", "to.yml"),
+				assets("issues", "issue-439", "from.yml"),
+			)
+
+			report, err := dyff.CompareInputFiles(from, to)
+			Expect(err).ToNot(HaveOccurred())
+
+			reportWriter := &dyff.HumanReport{
+				Report:                report,
+				Indent:                2,
+				OmitHeader:            true,
+				MinorChangeThreshold:  0.1,
+				MultilineContextLines: 0,
+			}
+
+			buffer := &bytes.Buffer{}
+			writer := bufio.NewWriter(buffer)
+			Expect(reportWriter.WriteReport(writer)).To(Succeed())
+			Expect(writer.Flush()).To(Succeed())
+
+			actual := RemoveAllEscapeSequences(buffer.String())
+			Expect(actual).To(ContainSubstring("(no inserts, two deletions)"))
+			Expect(actual).To(ContainSubstring("    - new-1\n      [five lines unchanged]\n    - new-2\n"))
 		})
 
 		It("should only keep multiline context adjacent to changes (https://github.com/homeport/dyff/issues/686)", func() {
