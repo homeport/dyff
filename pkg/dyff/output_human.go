@@ -443,108 +443,14 @@ func (report *HumanReport) writeStringDiff(output stringWriter, from string, to 
 		)
 
 	case isMultiLine(from, to):
-
-		// create line by line diff
-		dmp := diffmatchpatch.New()
-		oldIdx, newIdx, lines := dmp.DiffLinesToChars(from, to)
-		diff := dmp.DiffMain(oldIdx, newIdx, false)
-		diff = dmp.DiffCharsToLines(diff, lines)
-
-		var ins, del int
-		var buf bytes.Buffer
-		// Track skipped unchanged lines so non-adjacent changes can show how much
-		// text was omitted when multiline context lines are disabled (issue #439).
-		hasSeenChange := false
-		skippedEqualLines := 0
-		multilineContextLines := report.MultilineContextLines
-		writeSkippedEqualMarker := func() {
-			if skippedEqualLines == 0 {
-				return
-			}
-
-			marker := fmt.Sprintf("[%s unchanged]\n", text.Plural(skippedEqualLines, "line"))
-			fmt.Fprint(&buf, c.DimGray(createStringWithContinuousPrefix("  ", marker, report.Indent)))
-			skippedEqualLines = 0
-		}
-		for i, d := range diff {
-			// color and format each diff by type
-			switch d.Type {
-			case diffmatchpatch.DiffInsert:
-				writeSkippedEqualMarker()
-				fmt.Fprint(&buf, c.Green(createStringWithContinuousPrefix("+ ", d.Text, report.Indent)))
-				ins++
-				hasSeenChange = true
-
-			case diffmatchpatch.DiffDelete:
-				writeSkippedEqualMarker()
-				fmt.Fprint(&buf, c.Red(createStringWithContinuousPrefix("- ", d.Text, report.Indent)))
-				del++
-				hasSeenChange = true
-
-			case diffmatchpatch.DiffEqual:
-				// skip equal output if requested context is 0 or the equal text is empty
-				if multilineContextLines <= 0 || len(d.Text) == 0 {
-					if hasSeenChange && len(d.Text) > 0 {
-						skippedEqualLines += countTextLines(d.Text)
-					}
-					continue
-				}
-				skippedEqualLines = 0
-
-				// Only keep context adjacent to actual changes (issue #686). Leading equal
-				// hunks used to also emit the start of the file; trailing ones the end.
-				hasChangeBefore := false
-				for j := 0; j < i; j++ {
-					if diff[j].Type != diffmatchpatch.DiffEqual {
-						hasChangeBefore = true
-						break
-					}
-				}
-				hasChangeAfter := false
-				for j := i + 1; j < len(diff); j++ {
-					if diff[j].Type != diffmatchpatch.DiffEqual {
-						hasChangeAfter = true
-						break
-					}
-				}
-
-				// add amount of unchanged lines as configured
-				lines := strings.Split(d.Text, "\n")
-				lower := int(math.Min(float64(len(lines)), float64(multilineContextLines)))
-				upper := len(lines) - multilineContextLines
-				// if string ends with \n we need to display one more line on the upper limit
-				if strings.HasSuffix(d.Text, "\n") {
-					upper--
-				}
-				var val string
-				switch {
-				case upper <= lower:
-					val = strings.Join(lines, "\n")
-				case !hasChangeBefore && hasChangeAfter:
-					// Leading equal hunk: context before the following change only.
-					val = strings.Join(lines[upper:], "\n")
-				case hasChangeBefore && !hasChangeAfter:
-					// Trailing equal hunk: context after the preceding change only.
-					val = strings.Join(lines[:lower], "\n")
-				default:
-					// Equal hunk between changes: keep both ends.
-					val = fmt.Sprintf("%s\n\n[%s unchanged]\n\n%s",
-						strings.Join(lines[:lower], "\n"),
-						text.Plural((upper-lower), "line"),
-						strings.Join(lines[upper:], "\n"))
-				}
-				fmt.Fprint(&buf, c.DimGray(createStringWithContinuousPrefix("  ", val, report.Indent)))
-			}
-		}
-		_, _ = output.WriteString(
-			c.Yellowf("%c value change in multiline text (%s, %s)\n",
-				MODIFICATION, text.Plural(ins, "insert"), text.Plural(del, "deletion")))
-		_, _ = output.WriteString(buf.String())
+		out, ins, del := report.formatMultilineDiff(from, to)
+		_, _ = output.WriteString(c.Yellowf("%c value change in multiline text (%s, %s)\n", MODIFICATION, text.Plural(ins, "insert"), text.Plural(del, "deletion")))
+		_, _ = output.WriteString(out)
 		_, _ = output.WriteString("\n")
 
 	case isMinorChange(from, to, report.MinorChangeThreshold):
-		_, _ = output.WriteString(c.Yellowf("%c value change\n", MODIFICATION))
 		diffs := diffmatchpatch.New().DiffMain(from, to, false)
+		_, _ = output.WriteString(c.Yellowf("%c value change\n", MODIFICATION))
 		_, _ = output.WriteString(report.highlightRemovals(diffs, report.Indent))
 		_, _ = output.WriteString(report.highlightAdditions(diffs, report.Indent))
 
@@ -553,6 +459,117 @@ func (report *HumanReport) writeStringDiff(output stringWriter, from string, to 
 		_, _ = output.WriteString(c.Red(createStringWithPrefix("- ", from, report.Indent)))
 		_, _ = output.WriteString(c.Green(createStringWithPrefix("+ ", to, report.Indent)))
 	}
+}
+
+func (report *HumanReport) formatMultilineDiff(from string, to string) (string, int, int) {
+	var buf bytes.Buffer
+	var c = report.colorizer()
+
+	// create line by line diff
+	dmp := diffmatchpatch.New()
+	oldIdx, newIdx, lines := dmp.DiffLinesToChars(from, to)
+	diff := dmp.DiffMain(oldIdx, newIdx, false)
+	diff = dmp.DiffCharsToLines(diff, lines)
+
+	// Count inserted and deleted diff chunks for the change summary.
+	var ins, del int
+
+	// Track skipped unchanged lines so non-adjacent changes can show how much
+	// text was omitted when multiline context lines are disabled (issue #439).
+	hasSeenChange := false
+	skippedEqualLines := 0
+
+	writeSkippedEqualMarker := func() {
+		if skippedEqualLines == 0 {
+			return
+		}
+
+		marker := fmt.Sprintf("[%s unchanged]\n", text.Plural(skippedEqualLines, "line"))
+		fmt.Fprint(&buf, c.DimGray(createStringWithContinuousPrefix("  ", marker, report.Indent)))
+		skippedEqualLines = 0
+	}
+
+	for i, d := range diff {
+		// color and format each diff by type
+		switch d.Type {
+		case diffmatchpatch.DiffInsert:
+			writeSkippedEqualMarker()
+			fmt.Fprint(&buf, c.Green(createStringWithContinuousPrefix("+ ", d.Text, report.Indent)))
+			ins++
+			hasSeenChange = true
+
+		case diffmatchpatch.DiffDelete:
+			writeSkippedEqualMarker()
+			fmt.Fprint(&buf, c.Red(createStringWithContinuousPrefix("- ", d.Text, report.Indent)))
+			del++
+			hasSeenChange = true
+
+		case diffmatchpatch.DiffEqual:
+			// skip equal output if requested context is 0 or the equal text is empty
+			if report.MultilineContextLines <= 0 || len(d.Text) == 0 {
+				if hasSeenChange && len(d.Text) > 0 {
+					skippedEqualLines += countTextLines(d.Text)
+				}
+
+				continue
+			}
+
+			skippedEqualLines = 0
+
+			// Only keep context adjacent to actual changes (issue #686). Leading equal
+			// hunks used to also emit the start of the file; trailing ones the end.
+			hasChangeBefore := false
+			for j := range i {
+				if diff[j].Type != diffmatchpatch.DiffEqual {
+					hasChangeBefore = true
+					break
+				}
+			}
+
+			hasChangeAfter := false
+			for j := i + 1; j < len(diff); j++ {
+				if diff[j].Type != diffmatchpatch.DiffEqual {
+					hasChangeAfter = true
+					break
+				}
+			}
+
+			// add amount of unchanged lines as configured
+			lines := strings.Split(d.Text, "\n")
+			lower := int(math.Min(float64(len(lines)), float64(report.MultilineContextLines)))
+			upper := len(lines) - report.MultilineContextLines
+
+			// if string ends with \n we need to display one more line on the upper limit
+			if strings.HasSuffix(d.Text, "\n") {
+				upper--
+			}
+
+			var val string
+			switch {
+			case upper <= lower:
+				val = strings.Join(lines, "\n")
+
+			case !hasChangeBefore && hasChangeAfter:
+				// Leading equal hunk: context before the following change only.
+				val = strings.Join(lines[upper:], "\n")
+
+			case hasChangeBefore && !hasChangeAfter:
+				// Trailing equal hunk: context after the preceding change only.
+				val = strings.Join(lines[:lower], "\n")
+
+			default:
+				// Equal hunk between changes: keep both ends.
+				val = fmt.Sprintf("%s\n\n[%s unchanged]\n\n%s",
+					strings.Join(lines[:lower], "\n"),
+					text.Plural((upper-lower), "line"),
+					strings.Join(lines[upper:], "\n"))
+			}
+
+			fmt.Fprint(&buf, c.DimGray(createStringWithContinuousPrefix("  ", val, report.Indent)))
+		}
+	}
+
+	return buf.String(), ins, del
 }
 
 func (report *HumanReport) highlightByLine(from, to string) string {
