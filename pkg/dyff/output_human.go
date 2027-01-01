@@ -404,7 +404,7 @@ func (report *HumanReport) generateHumanDetailOutputOrderchange(detail Detail) (
 			_, _ = output.WriteString(c.Greenf(strings.Repeat(" ", report.Indent)+"+ %s\n", strings.Join(to, singleLineSeparator)))
 
 		} else {
-			_, _ = output.WriteString(CreateTableStyleString(" ", 2,
+			_, _ = output.WriteString(formatSideBySideText(" ", 2,
 				c.Red(strings.Join(from, "\n")),
 				c.Green(strings.Join(to, "\n"))))
 		}
@@ -878,12 +878,19 @@ func (report *HumanReport) writeTextBlocks(buf stringWriter, indent int, blocks 
 		}
 
 	} else {
-		_, _ = buf.WriteString(CreateTableStyleString(separator, indent, blocks...))
+		_, _ = buf.WriteString(formatSideBySideText(separator, indent, blocks...))
 	}
 }
 
-// CreateTableStyleString takes the multi-line input strings as columns and arranges an output string to create a table-style output format with proper padding so that the text blocks can be arranged next to each other.
+// CreateTableStyleString formats multiline text blocks as aligned columns.
 func CreateTableStyleString(separator string, indent int, columns ...string) string {
+	return formatSideBySideText(separator, indent, columns...)
+}
+
+// formatSideBySideText formats multiline text blocks as aligned columns.
+// It indents each line, pads columns to the visible width of their longest line,
+// and joins the columns using separator.
+func formatSideBySideText(separator string, indent int, columns ...string) string {
 	cols := len(columns)
 	rows := -1
 	max := make([]int, cols)
@@ -904,7 +911,7 @@ func CreateTableStyleString(separator string, indent int, columns ...string) str
 	mtrx := make([][]string, 0)
 	for x := 0; x < rows; x++ {
 		mtrx = append(mtrx, make([]string, cols))
-		for y := 0; y < cols; y++ {
+		for y := range cols {
 			mtrx[x][y] = strings.Repeat(" ", max[y]+indent)
 		}
 	}
