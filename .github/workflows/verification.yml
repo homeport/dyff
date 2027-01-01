@@ -37,6 +37,7 @@ jobs:
 
   misspell:
     name: Misspell
+    needs: [build]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -57,7 +58,7 @@ jobs:
 
   golangci-lint:
     name: golangci-lint
-    needs: [build, misspell]
+    needs: [build]
     runs-on: ubuntu-latest
     steps:
     - name: Check out code into the Go module directory
@@ -77,7 +78,7 @@ jobs:
 
   unit-tests:
     name: Unit tests
-    needs: golangci-lint
+    needs: [golangci-lint,misspell]
     runs-on: ubuntu-latest
     steps:
     - name: Check out code into the Go module directory
