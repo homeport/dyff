@@ -413,6 +413,19 @@ func (report *HumanReport) generateHumanDetailOutputOrderchange(detail Detail) (
 	return output.String(), nil
 }
 
+func countTextLines(value string) int {
+	if value == "" {
+		return 0
+	}
+
+	lines := strings.Count(value, "\n")
+	if !strings.HasSuffix(value, "\n") {
+		lines++
+	}
+
+	return lines
+}
+
 func (report *HumanReport) writeStringDiff(output stringWriter, from string, to string) {
 	c := report.colorizer()
 	fromCertText, toCertText, err := report.LoadX509Certs(from, to)
@@ -439,23 +452,44 @@ func (report *HumanReport) writeStringDiff(output stringWriter, from string, to 
 
 		var ins, del int
 		var buf bytes.Buffer
+		// Track skipped unchanged lines so non-adjacent changes can show how much
+		// text was omitted when multiline context lines are disabled (issue #439).
+		hasSeenChange := false
+		skippedEqualLines := 0
 		multilineContextLines := report.MultilineContextLines
+		writeSkippedEqualMarker := func() {
+			if skippedEqualLines == 0 {
+				return
+			}
+
+			marker := fmt.Sprintf("[%s unchanged]\n", text.Plural(skippedEqualLines, "line"))
+			fmt.Fprint(&buf, c.DimGray(createStringWithContinuousPrefix("  ", marker, report.Indent)))
+			skippedEqualLines = 0
+		}
 		for i, d := range diff {
 			// color and format each diff by type
 			switch d.Type {
 			case diffmatchpatch.DiffInsert:
+				writeSkippedEqualMarker()
 				fmt.Fprint(&buf, c.Green(createStringWithContinuousPrefix("+ ", d.Text, report.Indent)))
 				ins++
+				hasSeenChange = true
 
 			case diffmatchpatch.DiffDelete:
+				writeSkippedEqualMarker()
 				fmt.Fprint(&buf, c.Red(createStringWithContinuousPrefix("- ", d.Text, report.Indent)))
 				del++
+				hasSeenChange = true
 
 			case diffmatchpatch.DiffEqual:
 				// skip equal output if requested context is 0 or the equal text is empty
 				if multilineContextLines <= 0 || len(d.Text) == 0 {
+					if hasSeenChange && len(d.Text) > 0 {
+						skippedEqualLines += countTextLines(d.Text)
+					}
 					continue
 				}
+				skippedEqualLines = 0
 
 				// Only keep context adjacent to actual changes (issue #686). Leading equal
 				// hunks used to also emit the start of the file; trailing ones the end.
