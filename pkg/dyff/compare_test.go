@@ -22,6 +22,7 @@ package dyff_test
 
 import (
 	"fmt"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -1071,6 +1072,66 @@ b: bar
 					dyff.ORDERCHANGE,
 					dyff.AsSequenceNode("v2/kindv2/item", "v1/kindv1/item"),
 					dyff.AsSequenceNode("v1/kindv1/item", "v2/kindv2/item"),
+				)))
+			})
+		})
+
+		Context("Kubernetes resources that appear more than once", func() {
+			const configMap = `{"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "x"}, "data": {"key": "%s"}}`
+
+			docs := func(values ...string) ytbx.InputFile {
+				var resources []string
+				for _, value := range values {
+					resources = append(resources, fmt.Sprintf(configMap, value))
+				}
+
+				return ytbx.InputFile{Documents: multiDoc(resources...)}
+			}
+
+			resourceList := func(values ...string) *yamlv3.Node {
+				var resources []string
+				for _, value := range values {
+					resources = append(resources, fmt.Sprintf(configMap, value))
+				}
+
+				return yml(`{"items": [` + strings.Join(resources, ", ") + `]}`)
+			}
+
+			It("should find a change in any of the documents", func() {
+				for idx, to := range []ytbx.InputFile{docs("new", "b", "c"), docs("a", "new", "c"), docs("a", "b", "new")} {
+					result, err := dyff.CompareInputFiles(docs("a", "b", "c"), to)
+					Expect(err).ToNot(HaveOccurred())
+					Expect(result.Diffs).To(HaveLen(1))
+					Expect(result.Diffs[0].Path.DocumentIdx).To(Equal(idx))
+					Expect(result.Diffs[0].Details).To(HaveLen(1))
+					Expect(result.Diffs[0].Details[0].From.Value).To(Equal([]string{"a", "b", "c"}[idx]))
+					Expect(result.Diffs[0].Details[0].To.Value).To(Equal("new"))
+				}
+			})
+
+			It("should find a document that was added or removed", func() {
+				result, err := dyff.CompareInputFiles(docs("a"), docs("a", "b"))
+				Expect(err).ToNot(HaveOccurred())
+				Expect(result.Diffs).To(HaveLen(1))
+				Expect(result.Diffs[0].Details[0].Kind).To(Equal(dyff.ADDITION))
+
+				result, err = dyff.CompareInputFiles(docs("a", "b"), docs("a"))
+				Expect(err).ToNot(HaveOccurred())
+				Expect(result.Diffs).To(HaveLen(1))
+				Expect(result.Diffs[0].Details[0].Kind).To(Equal(dyff.REMOVAL))
+			})
+
+			It("should compare list entries by their content", func() {
+				result, err := compare(resourceList("a", "b"), resourceList("a", "b"), dyff.KubernetesEntityDetection(true))
+				Expect(err).ToNot(HaveOccurred())
+				Expect(result).To(BeEmpty())
+
+				result, err = compare(resourceList("a", "b"), resourceList("a", "new"), dyff.KubernetesEntityDetection(true))
+				Expect(err).ToNot(HaveOccurred())
+				Expect(result).To(HaveLen(1))
+				Expect(result[0]).To(BeSameDiffAs(doubleDiff("/items",
+					dyff.REMOVAL, yml(fmt.Sprintf("["+configMap+"]", "b")), nil,
+					dyff.ADDITION, nil, yml(fmt.Sprintf("["+configMap+"]", "new")),
 				)))
 			})
 		})
