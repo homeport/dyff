@@ -322,9 +322,17 @@ func (compare *compare) documentNodes(from, to ytbx.InputFile) ([]Diff, error) {
 		idx  int
 	}
 
-	var createDocumentLookUpMap = func(inputFile ytbx.InputFile) (map[string]doc, []string, error) {
-		var lookUpMap = make(map[string]doc)
-		var names []string
+	// A file can contain the same resource more than once, therefore documents
+	// with the same name are told apart by the number of those before them
+	type docKey struct {
+		name  string
+		count int
+	}
+
+	var createDocumentLookUpMap = func(inputFile ytbx.InputFile) (map[docKey]doc, []docKey, error) {
+		var lookUpMap = make(map[docKey]doc)
+		var counts = make(map[string]int)
+		var keys []docKey
 
 		for i, document := range inputFile.Documents {
 			node := document.Content[0]
@@ -334,19 +342,22 @@ func (compare *compare) documentNodes(from, to ytbx.InputFile) ([]Diff, error) {
 				return nil, nil, err
 			}
 
-			names = append(names, name)
-			lookUpMap[name] = doc{idx: i, node: node}
+			key := docKey{name: name, count: counts[name]}
+			counts[name]++
+
+			keys = append(keys, key)
+			lookUpMap[key] = doc{idx: i, node: node}
 		}
 
-		return lookUpMap, names, nil
+		return lookUpMap, keys, nil
 	}
 
-	fromLookUpMap, fromNames, err := createDocumentLookUpMap(from)
+	fromLookUpMap, fromKeys, err := createDocumentLookUpMap(from)
 	if err != nil {
 		return nil, err
 	}
 
-	toLookUpMap, toNames, err := createDocumentLookUpMap(to)
+	toLookUpMap, toKeys, err := createDocumentLookUpMap(to)
 	if err != nil {
 		return nil, err
 	}
@@ -354,9 +365,9 @@ func (compare *compare) documentNodes(from, to ytbx.InputFile) ([]Diff, error) {
 	var removals []doc
 	var additions []doc
 
-	for _, name := range fromNames {
-		var fromItem = fromLookUpMap[name]
-		if toItem, ok := toLookUpMap[name]; ok {
+	for _, key := range fromKeys {
+		var fromItem = fromLookUpMap[key]
+		if toItem, ok := toLookUpMap[key]; ok {
 			// `from` and `to` contain the same `key` -> require comparison
 			diffs, err := compare.objects(
 				ytbx.Path{Root: &from, DocumentIdx: fromItem.idx},
@@ -374,9 +385,9 @@ func (compare *compare) documentNodes(from, to ytbx.InputFile) ([]Diff, error) {
 		}
 	}
 
-	for _, name := range toNames {
-		var toItem = toLookUpMap[name]
-		if _, ok := fromLookUpMap[name]; !ok {
+	for _, key := range toKeys {
+		var toItem = toLookUpMap[key]
+		if _, ok := fromLookUpMap[key]; !ok {
 			// `to` contains a `key` that `from` does not have -> addition
 			additions = append(additions, toItem)
 		}
@@ -409,6 +420,9 @@ func (compare *compare) documentNodes(from, to ytbx.InputFile) ([]Diff, error) {
 			return nil, err
 		}
 	}
+
+	nameOf := func(key docKey) string { return key.name }
+	fromNames, toNames := mapItemsToSlice(fromKeys, nameOf), mapItemsToSlice(toKeys, nameOf)
 
 	// Push rename detection results
 	for _, modified := range changes.ModifiedPairs() {
@@ -1098,27 +1112,28 @@ func (compare *compare) getNonStandardIdentifierFromNamedLists(listA, listB *yam
 	return nil
 }
 
-// getIdentifierFromKubernetesEntityList returns 'metadata.name' as a field identifier if the provided objects all have the key.
+// getIdentifierFromKubernetesEntityList returns 'metadata.name' as a field identifier if the provided objects all have
+// the key and no two objects in a list are the same resource.
 func (compare *compare) getIdentifierFromKubernetesEntityList(listA, listB *yamlv3.Node) (listItemIdentifier, error) {
 	if !compare.settings.KubernetesEntityDetection {
 		return nil, fmt.Errorf("entity detection for Kubernetes resource is not enabled")
 	}
 
-	allHaveMetadataName := func(sequenceNode *yamlv3.Node) bool {
-		var numWithMetadata int
+	allHaveUniqueName := func(sequenceNode *yamlv3.Node) bool {
+		names := map[string]struct{}{}
 		for _, entry := range sequenceNode.Content {
 			switch entry.Kind {
 			case yamlv3.MappingNode:
-				if _, err := k8sItem.Name(entry); err == nil {
-					numWithMetadata++
+				if name, err := k8sItem.Name(entry); err == nil {
+					names[name] = struct{}{}
 				}
 			}
 		}
 
-		return numWithMetadata == len(sequenceNode.Content)
+		return len(names) == len(sequenceNode.Content)
 	}
 
-	if allHaveMetadataName(listA) && allHaveMetadataName(listB) {
+	if allHaveUniqueName(listA) && allHaveUniqueName(listB) {
 		return k8sItem, nil
 	}
 
